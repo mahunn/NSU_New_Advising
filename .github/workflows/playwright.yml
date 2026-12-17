@@ -5,11 +5,12 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  workflow_dispatch:
 
 jobs:
-  playwright-smoke:
+  quality-gates:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -29,6 +30,34 @@ jobs:
 
       - name: ESLint guardrails check
         run: npm run lint
+
+      - name: Verify Playwright test discovery
+        env:
+          USER_EMAIL: ci-discovery-placeholder
+          USER_PASSWORD: ci-discovery-placeholder
+        run: npx playwright test --list
+
+  # http://10.102.11.101:9999/rds_advising/ is on a private RFC 1918 LAN IP unreachable from
+  # public GitHub-hosted ubuntu-latest runners. Trigger manually on a self-hosted runner inside
+  # the NSU network after configuring USER_EMAIL, USER_PASSWORD (and optional BASE_URL) secrets.
+  smoke-tests:
+    if: github.event_name == 'workflow_dispatch'
+    needs: quality-gates
+    runs-on: self-hosted
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium

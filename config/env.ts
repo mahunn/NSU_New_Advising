@@ -24,8 +24,28 @@ const envSchema = z.object({
 
 export type EnvConfig = z.infer<typeof envSchema>;
 
+const DEFAULTED_OR_OPTIONAL_KEYS = [
+  'BASE_URL',
+  'TEST_ID_ATTRIBUTE',
+  'ADMIN_EMAIL',
+  'ADMIN_PASSWORD',
+  'WORKERS',
+  'PARALLEL_EXECUTION',
+  'AUTH_MAX_AGE_MINUTES',
+] as const;
+
+function normalizeEnvInput(rawEnv: NodeJS.ProcessEnv): Record<string, string | undefined> {
+  const normalized: Record<string, string | undefined> = { ...rawEnv };
+  for (const key of DEFAULTED_OR_OPTIONAL_KEYS) {
+    if (normalized[key]?.trim() === '') {
+      normalized[key] = undefined;
+    }
+  }
+  return normalized;
+}
+
 function loadEnv(): EnvConfig {
-  const parsed = envSchema.safeParse(process.env);
+  const parsed = envSchema.safeParse(normalizeEnvInput(process.env));
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((issue) => `  - ${issue.path.join('.') || 'ENV'}: ${issue.message}`)
